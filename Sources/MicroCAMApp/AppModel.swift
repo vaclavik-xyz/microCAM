@@ -478,6 +478,7 @@ final class AppModel: ObservableObject {
             case .success:
                 guard !shapes.isEmpty else {
                     self.photoSaved(url, copy: nil, source: source)
+                    self.autoSendIfEnabled(url, kind: kind)
                     completion?(.success(url))
                     return
                 }
@@ -485,10 +486,13 @@ final class AppModel: ObservableObject {
                     switch copy {
                     case .success(let copy):
                         self.photoSaved(url, copy: copy, source: source)
+                        self.autoSendIfEnabled(url, kind: kind)
+                        self.autoSendIfEnabled(copy, kind: kind)
                     case .failure(let error):
                         // The photo itself is saved; only the copy failed.
                         self.report(error, prefix: String(localized: "Drawing not saved"))
                         self.capturesChanged()
+                        self.autoSendIfEnabled(url, kind: kind)
                     }
                     completion?(.success(url))
                 }
@@ -943,6 +947,7 @@ final class AppModel: ObservableObject {
                               : String(localized: "Video saved: \(name)"))
                 self.message = StatusMessage(text: text, isError: reason != nil)
                 self.capturesChanged()
+                self.autoSendIfEnabled(url, kind: .video)
             case .failure(let error):
                 self.report(error, prefix: String(localized: "Video not saved"))
             }
@@ -1296,15 +1301,8 @@ final class AppModel: ObservableObject {
                 do {
                     try await client.upload(file: file)
                     sent += 1
-                } catch WebhookError.httpStatus(let code, let serverMessage) {
-                    if let serverMessage {
-                        failure = String(localized: "the server answered with code \(code): \(serverMessage)")
-                    } else {
-                        failure = String(localized: "the server answered with code \(code)")
-                    }
-                    break
                 } catch {
-                    failure = error.localizedDescription
+                    failure = Self.webhookFailureText(error)
                     break
                 }
             }
@@ -1315,5 +1313,54 @@ final class AppModel: ObservableObject {
                 message = StatusMessage(text: String(localized: "Files sent: \(sent)"), isError: false)
             }
         }
+    }
+
+    /// What went wrong with one upload, for the status line.
+    static func webhookFailureText(_ error: Error) -> String {
+        switch error {
+        case WebhookError.httpStatus(let code, let serverMessage?):
+            String(localized: "the server answered with code \(code): \(serverMessage)")
+        case WebhookError.httpStatus(let code, nil):
+            String(localized: "the server answered with code \(code)")
+        default:
+            error.localizedDescription
+        }
+    }
+
+    /// New captures sent on their own (Settings → Integrations → "Send right
+    /// after taking"). The endpoint and token are read when each file goes,
+    /// so a changed setting applies to files already waiting.
+    private lazy var autoSendQueue: WebhookSendQueue = {
+        let queue = WebhookSendQueue { [weak self] file in
+            guard let endpoint = self?.webhookEndpoint else { throw AutoSendError.notSetUp }
+            try await WebhookClient(endpoint: endpoint, token: KeychainToken.read()).upload(file: file)
+        }
+        queue.onResult = { [weak self] file, result in
+            guard let self else { return }
+            let name = file.lastPathComponent
+            switch result {
+            case .success:
+                self.message = StatusMessage(text: String(localized: "Sent to the webhook: \(name)"), isError: false)
+            case .failure(let error):
+                let detail = Self.webhookFailureText(error)
+                self.message = StatusMessage(
+                    text: String(localized: "Not sent to the webhook: \(name). Error: \(detail)"), isError: true)
+            }
+        }
+        return queue
+    }()
+
+    enum AutoSendError: LocalizedError {
+        case notSetUp
+        var errorDescription: String? {
+            String(localized: "The webhook isn't set up. Set it up in Settings → Integrations.")
+        }
+    }
+
+    /// Queues a capture just saved when automatic sending applies to it.
+    func autoSendIfEnabled(_ file: URL, kind: CaptureKind) {
+        guard webhookEndpoint != nil,
+              WebhookAutoSend.shouldSend(file, kind: kind, settings: settings) else { return }
+        autoSendQueue.enqueue(file)
     }
 }

@@ -257,6 +257,10 @@
 "The port must be a number from 1024 to 65535." = "The port must be a number from 1024 to 65535.";
 "the server answered with code %lld" = "the server answered with code %lld";
 "the server answered with code %lld: %@" = "the server answered with code %lld: %@";
+"Send right after taking" = "Send right after taking";
+"Each new photo is sent as soon as it's saved, so you don't have to select and send it. With jobs on, only photos taken for a job. Timelapse photos aren't sent." = "Each new photo is sent as soon as it's saved, so you don't have to select and send it. With jobs on, only photos taken for a job. Timelapse photos aren't sent.";
+"Sent to the webhook: %@" = "Sent to the webhook: %@";
+"Not sent to the webhook: %@. Error: %@" = "Not sent to the webhook: %@. Error: %@";
 "The stream can't start on port %lld: %@. Try another port." = "The stream can't start on port %lld: %@. Try another port.";
 "The webhook isn't set up. Set it up in Settings → Integrations." = "The webhook isn't set up. Set it up in Settings → Integrations.";
 "Thirds" = "Thirds";
