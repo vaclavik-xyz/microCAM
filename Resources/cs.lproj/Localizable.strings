@@ -255,6 +255,7 @@
 "The port must be a number from 1024 to 65535. Press Return to apply it." = "Port musí být číslo od 1024 do 65535. Potvrď ho Enterem.";
 "The port must be a number from 1024 to 65535." = "Port musí být číslo od 1024 do 65535.";
 "the server answered with code %lld" = "server odpověděl kódem %lld";
+"the server answered with code %lld: %@" = "server odpověděl kódem %lld: %@";
 "The stream can't start on port %lld: %@. Try another port." = "Přenos nejde spustit na portu %lld: %@. Zkus jiný port.";
 "The webhook isn't set up. Set it up in Settings → Integrations." = "Webhook není nastavený. Nastav ho v Nastavení → Integrace.";
 "Thirds" = "Třetiny";

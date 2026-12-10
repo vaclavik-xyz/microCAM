@@ -1296,8 +1296,12 @@ final class AppModel: ObservableObject {
                 do {
                     try await client.upload(file: file)
                     sent += 1
-                } catch WebhookError.httpStatus(let code) {
-                    failure = String(localized: "the server answered with code \(code)")
+                } catch WebhookError.httpStatus(let code, let serverMessage) {
+                    if let serverMessage {
+                        failure = String(localized: "the server answered with code \(code): \(serverMessage)")
+                    } else {
+                        failure = String(localized: "the server answered with code \(code)")
+                    }
                     break
                 } catch {
                     failure = error.localizedDescription

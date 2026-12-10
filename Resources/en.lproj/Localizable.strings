@@ -256,6 +256,7 @@
 "The port must be a number from 1024 to 65535. Press Return to apply it." = "The port must be a number from 1024 to 65535. Press Return to apply it.";
 "The port must be a number from 1024 to 65535." = "The port must be a number from 1024 to 65535.";
 "the server answered with code %lld" = "the server answered with code %lld";
+"the server answered with code %lld: %@" = "the server answered with code %lld: %@";
 "The stream can't start on port %lld: %@. Try another port." = "The stream can't start on port %lld: %@. Try another port.";
 "The webhook isn't set up. Set it up in Settings → Integrations." = "The webhook isn't set up. Set it up in Settings → Integrations.";
 "Thirds" = "Thirds";
