@@ -24,7 +24,7 @@ SLICES=()
 for arch in "${ARCHS[@]}"; do
     swift build -c release --build-system native --arch "$arch" "${CONST[@]}"
     SLICE="$(swift build -c release --build-system native --arch "$arch" "${CONST[@]}" --show-bin-path)/MicroCAMApp"
-    GOT_SDK="$(otool -l "$SLICE" | awk '/LC_BUILD_VERSION/ { f = 1 } f && $1 == "sdk" { print $2; exit }')"
+    GOT_SDK="$(otool -l "$SLICE" | awk '/LC_BUILD_VERSION/ { f = 1 } f && $1 == "sdk" && !s { s = $2 } END { print s }')"
     [ "$GOT_SDK" = "$WANT_SDK" ] || {
         echo "The $arch build records SDK '$GOT_SDK', not the installed $WANT_SDK (see above)." >&2
         exit 1
