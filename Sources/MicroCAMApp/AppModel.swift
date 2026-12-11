@@ -31,6 +31,7 @@ final class AppModel: ObservableObject {
                 || settings.streamingPort != oldValue.streamingPort { applyStreaming() }
             if settings.mcpEnabled != oldValue.mcpEnabled || settings.mcpPort != oldValue.mcpPort { mcp.apply() }
             if settings.webhookEnabled != oldValue.webhookEnabled || settings.webhookURL != oldValue.webhookURL {
+                jobCheckTask?.cancel()   // its answer would be about the old CRM
                 jobChecks = [:]   // another CRM, or none: answers about the old one don't apply
                 failedSends.resume()
             }
@@ -1381,6 +1382,10 @@ final class AppModel: ObservableObject {
                 guard let endpoint = self?.webhookEndpoint else { throw AutoSendError.notSetUp }
                 try await WebhookClient(endpoint: endpoint, token: self?.webhookToken).upload(file: file)
             })
+        controller.onNotSetUp = { [weak self] in
+            self?.message = StatusMessage(
+                text: String(localized: "The webhook isn't set up. Set it up in Settings → Integrations."), isError: true)
+        }
         controller.onManualRetryFinished = { [weak self] sent, left in
             self?.message = left == 0
                 ? StatusMessage(text: String(localized: "Files sent: \(sent)"), isError: false)
@@ -1421,7 +1426,8 @@ final class AppModel: ObservableObject {
         let token = webhookToken
         jobCheckTask = Task { [weak self] in
             let state = await CRMJobCheck.check(code: code, jobURL: url, token: token)
-            guard !Task.isCancelled, let self else { return }
+            // Settings changed meanwhile: the answer is about another CRM.
+            guard !Task.isCancelled, let self, self.jobCheckURL(for: code) == url else { return }
             self.jobChecks[code] = state
         }
     }

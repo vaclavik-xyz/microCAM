@@ -13,6 +13,8 @@ final class FailedSendController: ObservableObject {
     @Published private(set) var isRetrying = false
     /// After a retry the user asked for: (sent, still not sent).
     var onManualRetryFinished: ((Int, Int) -> Void)?
+    /// "Try again" while the webhook isn't set up.
+    var onNotSetUp: (() -> Void)?
 
     private let file: URL?
     private let isReady: () -> Bool
@@ -67,6 +69,10 @@ final class FailedSendController: ObservableObject {
     // MARK: User actions
 
     func retryAll() {
+        guard isReady() else {
+            onNotSetUp?()   // refused files keep waiting for the user
+            return
+        }
         change { $0.makeAllDue(now: Date()) }
         manualRun = true
         runDue()
@@ -92,7 +98,12 @@ final class FailedSendController: ObservableObject {
     /// Files deleted or moved meanwhile can't be sent.
     func dropMissing() {
         var copy = list
-        if copy.dropMissing(exists: { FileManager.default.fileExists(atPath: $0) }) { change { $0 = copy } }
+        let fm = FileManager.default
+        // A file on an unplugged drive comes back with the drive: keep it.
+        let keep = { (path: String) in
+            fm.fileExists(atPath: path) || FailedSendList.isOnUnmountedVolume(path, exists: fm.fileExists(atPath:))
+        }
+        if copy.dropMissing(exists: keep) { change { $0 = copy } }
     }
 
     private func schedule() {
@@ -123,6 +134,8 @@ final class FailedSendController: ObservableObject {
         Task {
             var sent = 0
             for entry in due {
+                // Dismissed while the earlier files were being sent.
+                guard list.entries.contains(where: { $0.id == entry.id }) else { continue }
                 guard FileManager.default.fileExists(atPath: entry.path) else {
                     change { $0.recordSuccess(path: entry.path) }   // gone: drop it
                     continue
@@ -132,6 +145,9 @@ final class FailedSendController: ObservableObject {
                     sent += 1
                     change { $0.recordSuccess(path: entry.path) }
                 } catch {
+                    if !list.entries.contains(where: { $0.path == entry.path }) {
+                        continue   // dismissed while it was being sent: don't bring it back
+                    }
                     if let failure = Self.failure(from: error) {
                         let sha = (try? await Task.detached(operation: {
                             try WebhookClient.sha256Hex(of: URL(fileURLWithPath: entry.path))

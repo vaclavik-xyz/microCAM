@@ -81,6 +81,14 @@ final class FailedSendsTests: XCTestCase {
         XCTAssertFalse(list.dropMissing { _ in true })
     }
 
+    func testKnowsAnUnpluggedDrive() {
+        let mounted: (String) -> Bool = { $0 == "/Volumes/Photos" }
+        XCTAssertTrue(FailedSendList.isOnUnmountedVolume("/Volumes/Archive/PR-7/a.jpg", exists: mounted))
+        XCTAssertFalse(FailedSendList.isOnUnmountedVolume("/Volumes/Photos/PR-7/a.jpg", exists: mounted))
+        XCTAssertFalse(FailedSendList.isOnUnmountedVolume("/Users/me/Pictures/a.jpg", exists: mounted))
+        XCTAssertFalse(FailedSendList.isOnUnmountedVolume("/Volumes/Archive", exists: mounted))
+    }
+
     func testDueIsOldestFirst() {
         var list = FailedSendList()
         list.recordFailure(path: other, sha256: "b", statusCode: nil, message: nil, now: t0.addingTimeInterval(5))

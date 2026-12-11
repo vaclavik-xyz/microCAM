@@ -103,6 +103,14 @@ public struct FailedSendList: Codable, Equatable, Sendable {
         return entries.count != before
     }
 
+    /// Whether `path` is on an external volume (`/Volumes/<name>/…`) that
+    /// isn't mounted now. Such files aren't gone, only out of reach.
+    public static func isOnUnmountedVolume(_ path: String, exists: (String) -> Bool) -> Bool {
+        let parts = URL(fileURLWithPath: path).standardizedFileURL.pathComponents
+        guard parts.count > 3, parts[1] == "Volumes" else { return false }
+        return !exists("/Volumes/" + parts[2])
+    }
+
     /// Entries to try now, oldest first.
     public func due(now: Date) -> [FailedSend] {
         entries.filter { ($0.nextAttempt.map { $0 <= now }) ?? false }
