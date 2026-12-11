@@ -6,6 +6,7 @@ final class StubProtocol: URLProtocol {
     static var status = 200
     static var captured: [URLRequest] = []
     static var bodies: [Data] = []
+    static var responseBody = Data("{}".utf8)
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -14,7 +15,7 @@ final class StubProtocol: URLProtocol {
         Self.bodies.append(request.httpBody ?? Self.read(request.httpBodyStream))
         let response = HTTPURLResponse(url: request.url!, statusCode: Self.status, httpVersion: nil, headerFields: nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data("{}".utf8))
+        client?.urlProtocol(self, didLoad: Self.responseBody)
         client?.urlProtocolDidFinishLoading(self)
     }
     override func stopLoading() {}
@@ -40,6 +41,7 @@ final class WebhookClientTests: XCTestCase {
         StubProtocol.status = 200
         StubProtocol.captured = []
         StubProtocol.bodies = []
+        StubProtocol.responseBody = Data("{}".utf8)
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [StubProtocol.self]
         session = URLSession(configuration: config)
@@ -100,6 +102,38 @@ final class WebhookClientTests: XCTestCase {
         } catch {
             XCTAssertEqual(error as? WebhookError, .httpStatus(401))
         }
+    }
+
+    func testNon2xxCarriesTheServersExplanation() async {
+        StubProtocol.status = 404
+        StubProtocol.responseBody = Data(#"{"ok":false,"code":"JOB_NOT_FOUND","error":"Zakázka PR-7 v CRM neexistuje."}"#.utf8)
+        let tmp = TempDir()
+        let file = tmp.touch("PR-7/PR-7_2026-09-21_10-00-00.jpg")
+        do {
+            try await WebhookClient(endpoint: URL(string: "https://example.test/hook")!, token: "x", session: session)
+                .upload(file: file)
+            XCTFail("expected error")
+        } catch {
+            XCTAssertEqual(error as? WebhookError, .httpStatus(404, message: "Zakázka PR-7 v CRM neexistuje."))
+        }
+    }
+
+    func testServerMessageReadsOnlyAJSONExplanation() {
+        XCTAssertEqual(WebhookClient.serverMessage(from: Data(#"{"message":"  Too\n many   requests "}"#.utf8)),
+                       "Too many requests")
+        XCTAssertEqual(WebhookClient.serverMessage(from: Data(#"{"error":"a","message":"b"}"#.utf8)), "a")
+        XCTAssertNil(WebhookClient.serverMessage(from: Data("<html><body>Bad Gateway</body></html>".utf8)))
+        XCTAssertNil(WebhookClient.serverMessage(from: Data(#"{"error":{"code":1}}"#.utf8)))
+        XCTAssertNil(WebhookClient.serverMessage(from: Data(#"{"error":"   "}"#.utf8)))
+        XCTAssertNil(WebhookClient.serverMessage(from: Data(#"["error"]"#.utf8)))
+        XCTAssertNil(WebhookClient.serverMessage(from: Data()))
+    }
+
+    func testServerMessageIsShortened() throws {
+        let long = String(repeating: "x", count: 500)
+        let message = try XCTUnwrap(WebhookClient.serverMessage(from: Data(#"{"error":"\#(long)"}"#.utf8)))
+        XCTAssertEqual(message.count, WebhookClient.maxServerMessageLength)
+        XCTAssertTrue(message.hasSuffix("…"))
     }
 
     func testJobCodeFromFileName() {

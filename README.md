@@ -231,8 +231,16 @@ The window:
   | `idempotencyKey` | SHA-256 of the file, also sent as the `Idempotency-Key` header |
 
   An optional token is sent as `Authorization: Bearer …` and kept in the
-  Keychain. Any 2xx counts as success. Videos are sent only when *Send videos
+  Keychain. Any 2xx counts as success. Any other status stops sending; when
+  the response body is a JSON object with a string `error` (or `message`),
+  the status line shows it next to the code, so a receiver can say what went
+  wrong ("Job PR-7 doesn't exist"). Videos are sent only when *Send videos
   too* is on; uploads stream from disk, so hour-long videos are fine.
+  With *Send right after taking* on, each new photo (and its drawing copy)
+  is sent as soon as it is saved, one at a time in a queue; a refused file
+  is reported in the status line and the next one still goes. With jobs on,
+  only photos taken for a job are sent; timelapse photos never are, and
+  videos only with *Send videos too*.
 
 ### Shortcuts
 

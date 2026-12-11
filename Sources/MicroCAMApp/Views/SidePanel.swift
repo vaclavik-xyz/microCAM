@@ -49,6 +49,7 @@ struct SidePanel: View {
                                 Section {
                                     ForEach(day.files, id: \.self) { url in
                                         CaptureTile(url: url, library: library, selected: library.selection.contains(url))
+                                            .overlay(alignment: .topTrailing) { UnsentBadge(url: url, sends: model.failedSends) }
                                             .background(GeometryReader { proxy in
                                                 Color.clear.preference(key: TileFrames.self,
                                                                        value: [url: proxy.frame(in: .named(Self.gridSpace))])

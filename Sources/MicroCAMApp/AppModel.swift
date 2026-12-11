@@ -30,6 +30,15 @@ final class AppModel: ObservableObject {
             if settings.streamingEnabled != oldValue.streamingEnabled
                 || settings.streamingPort != oldValue.streamingPort { applyStreaming() }
             if settings.mcpEnabled != oldValue.mcpEnabled || settings.mcpPort != oldValue.mcpPort { mcp.apply() }
+            if settings.webhookEnabled != oldValue.webhookEnabled || settings.webhookURL != oldValue.webhookURL {
+                jobCheckTask?.cancel()   // its answer would be about the old CRM
+                jobChecks = [:]   // another CRM, or none: answers about the old one don't apply
+                failedSends.resume()
+            }
+            if settings.activeJob != oldValue.activeJob || settings.jobsEnabled != oldValue.jobsEnabled
+                || settings.webhookEnabled != oldValue.webhookEnabled || settings.webhookURL != oldValue.webhookURL {
+                checkActiveJob()
+            }
         }
     }
     @Published private(set) var cameraAuthorized: Bool?
@@ -219,6 +228,8 @@ final class AppModel: ObservableObject {
            handler: { [weak self] action in self?.handle(action) })
         checkUnfinishedRecordings()
         capturesChanged()
+        checkActiveJob()
+        if launchMode == .camera { failedSends.resume() }
         Self.current = self
         streamHub.quality.value = settings.streamQuality
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification,
@@ -423,6 +434,7 @@ final class AppModel: ObservableObject {
 
     func capturesChanged() {
         captureRevision += 1
+        failedSends.dropMissing()
         library.reload(folders: layout?.listedFolders(for: settings.jobContext) ?? [])
     }
 
@@ -478,6 +490,7 @@ final class AppModel: ObservableObject {
             case .success:
                 guard !shapes.isEmpty else {
                     self.photoSaved(url, copy: nil, source: source)
+                    self.autoSendIfEnabled(url, kind: kind)
                     completion?(.success(url))
                     return
                 }
@@ -485,10 +498,13 @@ final class AppModel: ObservableObject {
                     switch copy {
                     case .success(let copy):
                         self.photoSaved(url, copy: copy, source: source)
+                        self.autoSendIfEnabled(url, kind: kind)
+                        self.autoSendIfEnabled(copy, kind: kind)
                     case .failure(let error):
                         // The photo itself is saved; only the copy failed.
                         self.report(error, prefix: String(localized: "Drawing not saved"))
                         self.capturesChanged()
+                        self.autoSendIfEnabled(url, kind: kind)
                     }
                     completion?(.success(url))
                 }
@@ -943,6 +959,7 @@ final class AppModel: ObservableObject {
                               : String(localized: "Video saved: \(name)"))
                 self.message = StatusMessage(text: text, isError: reason != nil)
                 self.capturesChanged()
+                self.autoSendIfEnabled(url, kind: .video)
             case .failure(let error):
                 self.report(error, prefix: String(localized: "Video not saved"))
             }
@@ -1287,7 +1304,7 @@ final class AppModel: ObservableObject {
             return
         }
         isSending = true
-        let client = WebhookClient(endpoint: endpoint, token: KeychainToken.read())
+        let client = WebhookClient(endpoint: endpoint, token: webhookToken)
         Task {
             var sent = 0
             var failure: String?
@@ -1296,11 +1313,10 @@ final class AppModel: ObservableObject {
                 do {
                     try await client.upload(file: file)
                     sent += 1
-                } catch WebhookError.httpStatus(let code) {
-                    failure = String(localized: "the server answered with code \(code)")
-                    break
+                    failedSends.recordSuccess(file)
                 } catch {
-                    failure = error.localizedDescription
+                    failure = Self.webhookFailureText(error)
+                    failedSends.recordFailure(file, error: error)
                     break
                 }
             }
@@ -1311,5 +1327,115 @@ final class AppModel: ObservableObject {
                 message = StatusMessage(text: String(localized: "Files sent: \(sent)"), isError: false)
             }
         }
+    }
+
+    /// What went wrong with one upload, for the status line.
+    static func webhookFailureText(_ error: Error) -> String {
+        switch error {
+        case WebhookError.httpStatus(let code, let serverMessage?):
+            String(localized: "the server answered with code \(code): \(serverMessage)")
+        case WebhookError.httpStatus(let code, nil):
+            String(localized: "the server answered with code \(code)")
+        default:
+            error.localizedDescription
+        }
+    }
+
+    /// New captures sent on their own (Settings → Integrations → "Send right
+    /// after taking"). The endpoint and token are read when each file goes,
+    /// so a changed setting applies to files already waiting.
+    private lazy var autoSendQueue: WebhookSendQueue = {
+        let queue = WebhookSendQueue { [weak self] file in
+            guard let endpoint = self?.webhookEndpoint else { throw AutoSendError.notSetUp }
+            try await WebhookClient(endpoint: endpoint, token: self?.webhookToken).upload(file: file)
+        }
+        queue.onResult = { [weak self] file, result in
+            guard let self else { return }
+            let name = file.lastPathComponent
+            switch result {
+            case .success:
+                self.failedSends.recordSuccess(file)
+                self.message = StatusMessage(text: String(localized: "Sent to the webhook: \(name)"), isError: false)
+            case .failure(let error):
+                self.failedSends.recordFailure(file, error: error)
+                let detail = Self.webhookFailureText(error)
+                self.message = StatusMessage(
+                    text: String(localized: "Not sent to the webhook: \(name). Error: \(detail)"), isError: true)
+            }
+        }
+        return queue
+    }()
+
+    enum AutoSendError: LocalizedError {
+        case notSetUp
+        var errorDescription: String? {
+            String(localized: "The webhook isn't set up. Set it up in Settings → Integrations.")
+        }
+    }
+
+    /// Sends that failed, sent again by themselves or on request.
+    lazy var failedSends: FailedSendController = {
+        let controller = FailedSendController(
+            file: demo == nil ? FailedSendController.defaultFile() : nil,
+            isReady: { [weak self] in self?.webhookEndpoint != nil },
+            upload: { [weak self] file in
+                guard let endpoint = self?.webhookEndpoint else { throw AutoSendError.notSetUp }
+                try await WebhookClient(endpoint: endpoint, token: self?.webhookToken).upload(file: file)
+            })
+        controller.onNotSetUp = { [weak self] in
+            self?.message = StatusMessage(
+                text: String(localized: "The webhook isn't set up. Set it up in Settings → Integrations."), isError: true)
+        }
+        controller.onManualRetryFinished = { [weak self] sent, left in
+            self?.message = left == 0
+                ? StatusMessage(text: String(localized: "Files sent: \(sent)"), isError: false)
+                : StatusMessage(text: String(localized: "Sent: \(sent). Still not sent: \(left)"), isError: true)
+        }
+        return controller
+    }()
+
+    /// The webhook token: from the Keychain, never in the demo.
+    var webhookToken: String? { demo == nil ? KeychainToken.read() : nil }
+
+    // MARK: Job check in the CRM
+
+    /// The CRM's answers per job code, for this session.
+    @Published private(set) var jobChecks: [String: CRMJobCheckState] = [:]
+    private var jobCheckTask: Task<Void, Never>?
+
+    /// Where to ask the CRM about `code`; nil when jobs are off or the webhook
+    /// isn't the CRM's attachment receiver.
+    func jobCheckURL(for code: String) -> URL? {
+        guard settings.jobsEnabled, let endpoint = webhookEndpoint else { return nil }
+        return CRMJobCheck.jobURL(uploadURL: endpoint, code: code)
+    }
+
+    /// What the CRM said about the active job; nil when it isn't asked.
+    var activeJobCheck: CRMJobCheckState? {
+        guard let code = settings.activeJob?.value, jobCheckURL(for: code) != nil else { return nil }
+        return jobChecks[code] ?? .checking
+    }
+
+    /// Asks the CRM about the active job, unless it already answered for good
+    /// this session. Never blocks taking photos; `force` asks again.
+    func checkActiveJob(force: Bool = false) {
+        guard let code = settings.activeJob?.value, let url = jobCheckURL(for: code) else { return }
+        if !force, jobChecks[code]?.isDefinitive == true { return }
+        jobCheckTask?.cancel()
+        jobChecks[code] = .checking
+        let token = webhookToken
+        jobCheckTask = Task { [weak self] in
+            let state = await CRMJobCheck.check(code: code, jobURL: url, token: token)
+            // Settings changed meanwhile: the answer is about another CRM.
+            guard !Task.isCancelled, let self, self.jobCheckURL(for: code) == url else { return }
+            self.jobChecks[code] = state
+        }
+    }
+
+    /// Queues a capture just saved when automatic sending applies to it.
+    func autoSendIfEnabled(_ file: URL, kind: CaptureKind) {
+        guard webhookEndpoint != nil,
+              WebhookAutoSend.shouldSend(file, kind: kind, settings: settings) else { return }
+        autoSendQueue.enqueue(file)
     }
 }

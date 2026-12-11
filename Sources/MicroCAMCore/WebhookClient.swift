@@ -50,7 +50,8 @@ public struct MultipartBody {
 }
 
 public enum WebhookError: Error, Equatable {
-    case httpStatus(Int)
+    /// `message` is the receiver's own explanation, when its JSON body has one.
+    case httpStatus(Int, message: String? = nil)
     case notHTTP
 }
 
@@ -115,9 +116,26 @@ public struct WebhookClient {
         request.setValue(body.contentType, forHTTPHeaderField: "Content-Type")
         request.setValue(key, forHTTPHeaderField: "Idempotency-Key")
         if let token, !token.isEmpty { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        let (_, response) = try await session.upload(for: request, fromFile: bodyFile)
+        let (data, response) = try await session.upload(for: request, fromFile: bodyFile)
         guard let http = response as? HTTPURLResponse else { throw WebhookError.notHTTP }
-        guard (200..<300).contains(http.statusCode) else { throw WebhookError.httpStatus(http.statusCode) }
+        guard (200..<300).contains(http.statusCode) else {
+            throw WebhookError.httpStatus(http.statusCode, message: Self.serverMessage(from: data))
+        }
+    }
+
+    /// Longest server explanation shown in the status line.
+    static let maxServerMessageLength = 200
+
+    /// The receiver's explanation of a refusal: the string `error` (or
+    /// `message`) of a JSON object body, on one line and shortened. Nil for
+    /// any other body, so an HTML error page never ends up in the status line.
+    public static func serverMessage(from data: Data) -> String? {
+        guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
+        guard let raw = (object["error"] as? String) ?? (object["message"] as? String) else { return nil }
+        let line = raw.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard !line.isEmpty else { return nil }
+        guard line.count > maxServerMessageLength else { return line }
+        return String(line.prefix(maxServerMessageLength - 1)) + "…"
     }
 
     /// ISO 8601 time from the capture's file name.

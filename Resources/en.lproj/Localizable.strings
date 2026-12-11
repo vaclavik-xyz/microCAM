@@ -256,6 +256,11 @@
 "The port must be a number from 1024 to 65535. Press Return to apply it." = "The port must be a number from 1024 to 65535. Press Return to apply it.";
 "The port must be a number from 1024 to 65535." = "The port must be a number from 1024 to 65535.";
 "the server answered with code %lld" = "the server answered with code %lld";
+"the server answered with code %lld: %@" = "the server answered with code %lld: %@";
+"Send right after taking" = "Send right after taking";
+"Each new photo is sent as soon as it's saved, so you don't have to select and send it. With jobs on, only photos taken for a job. Timelapse photos aren't sent." = "Each new photo is sent as soon as it's saved, so you don't have to select and send it. With jobs on, only photos taken for a job. Timelapse photos aren't sent.";
+"Sent to the webhook: %@" = "Sent to the webhook: %@";
+"Not sent to the webhook: %@. Error: %@" = "Not sent to the webhook: %@. Error: %@";
 "The stream can't start on port %lld: %@. Try another port." = "The stream can't start on port %lld: %@. Try another port.";
 "The webhook isn't set up. Set it up in Settings → Integrations." = "The webhook isn't set up. Set it up in Settings → Integrations.";
 "Thirds" = "Thirds";
@@ -408,3 +413,29 @@
 "Moved to Trash: %lld" = "Moved to Trash: %lld";
 "Moved to Trash: %lld. Not moved: %@" = "Moved to Trash: %lld. Not moved: %@";
 "⌘⌫ – move the selected files to the Trash" = "⌘⌫ – move the selected files to the Trash";
+
+/* Job check in the CRM */
+"Checking the job in the CRM…" = "Checking the job in the CRM…";
+"Job is closed" = "Job is closed";
+"This job is closed in the CRM. Check the code before you take photos. Click to open it in the CRM." = "This job is closed in the CRM. Check the code before you take photos. Click to open it in the CRM.";
+"Open the job in the CRM" = "Open the job in the CRM";
+"Job not found in the CRM" = "Job not found in the CRM";
+"Check the code for a typo. Photos are still saved. Click to check again." = "Check the code for a typo. Photos are still saved. Click to check again.";
+"Can't check in the CRM" = "Can't check in the CRM";
+"The CRM didn't answer, so the job isn't checked. Photos are still saved. Click to try again." = "The CRM didn't answer, so the job isn't checked. Photos are still saved. Click to try again.";
+
+/* Failed webhook sends */
+"Sent: %lld. Still not sent: %lld" = "Sent: %lld. Still not sent: %lld";
+"Not sent: %lld" = "Not sent: %lld";
+"Files the webhook didn't take" = "Files the webhook didn't take";
+"Not sent" = "Not sent";
+"microCAM tries again by itself when the network or the server was down. Files the server refused wait for you." = "microCAM tries again by itself when the network or the server was down. Files the server refused wait for you.";
+"Dismiss: don't send this file again" = "Dismiss: don't send this file again";
+"Dismiss all" = "Dismiss all";
+"Try again" = "Try again";
+"The server answered with code %lld: %@" = "The server answered with code %lld: %@";
+"The server answered with code %lld" = "The server answered with code %lld";
+"No answer from the server" = "No answer from the server";
+"Waits for you to try again." = "Waits for you to try again.";
+"Tries again at %@." = "Tries again at %@.";
+"Not sent to the webhook." = "Not sent to the webhook.";
