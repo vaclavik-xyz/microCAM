@@ -32,6 +32,7 @@ final class AppModel: ObservableObject {
             if settings.mcpEnabled != oldValue.mcpEnabled || settings.mcpPort != oldValue.mcpPort { mcp.apply() }
             if settings.webhookEnabled != oldValue.webhookEnabled || settings.webhookURL != oldValue.webhookURL {
                 jobChecks = [:]   // another CRM, or none: answers about the old one don't apply
+                failedSends.resume()
             }
             if settings.activeJob != oldValue.activeJob || settings.jobsEnabled != oldValue.jobsEnabled
                 || settings.webhookEnabled != oldValue.webhookEnabled || settings.webhookURL != oldValue.webhookURL {
@@ -227,6 +228,7 @@ final class AppModel: ObservableObject {
         checkUnfinishedRecordings()
         capturesChanged()
         checkActiveJob()
+        if launchMode == .camera { failedSends.resume() }
         Self.current = self
         streamHub.quality.value = settings.streamQuality
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification,
@@ -431,6 +433,7 @@ final class AppModel: ObservableObject {
 
     func capturesChanged() {
         captureRevision += 1
+        failedSends.dropMissing()
         library.reload(folders: layout?.listedFolders(for: settings.jobContext) ?? [])
     }
 
@@ -1309,8 +1312,10 @@ final class AppModel: ObservableObject {
                 do {
                     try await client.upload(file: file)
                     sent += 1
+                    failedSends.recordSuccess(file)
                 } catch {
                     failure = Self.webhookFailureText(error)
+                    failedSends.recordFailure(file, error: error)
                     break
                 }
             }
@@ -1348,8 +1353,10 @@ final class AppModel: ObservableObject {
             let name = file.lastPathComponent
             switch result {
             case .success:
+                self.failedSends.recordSuccess(file)
                 self.message = StatusMessage(text: String(localized: "Sent to the webhook: \(name)"), isError: false)
             case .failure(let error):
+                self.failedSends.recordFailure(file, error: error)
                 let detail = Self.webhookFailureText(error)
                 self.message = StatusMessage(
                     text: String(localized: "Not sent to the webhook: \(name). Error: \(detail)"), isError: true)
@@ -1364,6 +1371,23 @@ final class AppModel: ObservableObject {
             String(localized: "The webhook isn't set up. Set it up in Settings → Integrations.")
         }
     }
+
+    /// Sends that failed, sent again by themselves or on request.
+    lazy var failedSends: FailedSendController = {
+        let controller = FailedSendController(
+            file: demo == nil ? FailedSendController.defaultFile() : nil,
+            isReady: { [weak self] in self?.webhookEndpoint != nil },
+            upload: { [weak self] file in
+                guard let endpoint = self?.webhookEndpoint else { throw AutoSendError.notSetUp }
+                try await WebhookClient(endpoint: endpoint, token: self?.webhookToken).upload(file: file)
+            })
+        controller.onManualRetryFinished = { [weak self] sent, left in
+            self?.message = left == 0
+                ? StatusMessage(text: String(localized: "Files sent: \(sent)"), isError: false)
+                : StatusMessage(text: String(localized: "Sent: \(sent). Still not sent: \(left)"), isError: true)
+        }
+        return controller
+    }()
 
     /// The webhook token: from the Keychain, never in the demo.
     var webhookToken: String? { demo == nil ? KeychainToken.read() : nil }

@@ -375,6 +375,7 @@ struct IntegrationSettingsTab: View {
                         Text("Send right after taking")
                         Text("Each new photo is sent as soon as it's saved, so you don't have to select and send it. With jobs on, only photos taken for a job. Timelapse photos aren't sent.")
                     }
+                    UnsentSettingsRow(sends: model.failedSends)
                 }
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
