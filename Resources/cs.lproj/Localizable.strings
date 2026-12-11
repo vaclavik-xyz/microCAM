@@ -412,3 +412,29 @@
 "Moved to Trash: %lld" = "Přesunuto do koše: %lld";
 "Moved to Trash: %lld. Not moved: %@" = "Přesunuto do koše: %lld. Nepřesunuto: %@";
 "⌘⌫ – move the selected files to the Trash" = "⌘⌫ – přesunout označené soubory do koše";
+
+/* Job check in the CRM */
+"Checking the job in the CRM…" = "Ověřuju zakázku v CRM…";
+"Job is closed" = "Zakázka je uzavřená";
+"This job is closed in the CRM. Check the code before you take photos. Click to open it in the CRM." = "Tahle zakázka je v CRM uzavřená. Než začneš fotit, zkontroluj kód. Kliknutím ji otevřeš v CRM.";
+"Open the job in the CRM" = "Otevřít zakázku v CRM";
+"Job not found in the CRM" = "Zakázka v CRM neexistuje";
+"Check the code for a typo. Photos are still saved. Click to check again." = "Zkontroluj, jestli v kódu není překlep. Fotky se ukládají dál. Kliknutím ji ověříš znovu.";
+"Can't check in the CRM" = "Nelze ověřit v CRM";
+"The CRM didn't answer, so the job isn't checked. Photos are still saved. Click to try again." = "CRM neodpovědělo, takže zakázka není ověřená. Fotky se ukládají dál. Kliknutím to zkusíš znovu.";
+
+/* Failed webhook sends */
+"Sent: %lld. Still not sent: %lld" = "Odesláno: %lld. Stále neodesláno: %lld";
+"Not sent: %lld" = "Neodesláno: %lld";
+"Files the webhook didn't take" = "Soubory, které webhook nepřijal";
+"Not sent" = "Neodesláno";
+"microCAM tries again by itself when the network or the server was down. Files the server refused wait for you." = "Když nešla síť nebo server, microCAM to zkusí znovu sám. Soubory, které server odmítl, čekají na tebe.";
+"Dismiss: don't send this file again" = "Zahodit: tenhle soubor už neposílat";
+"Dismiss all" = "Zahodit vše";
+"Try again" = "Zkusit znovu";
+"The server answered with code %lld: %@" = "Server odpověděl kódem %lld: %@";
+"The server answered with code %lld" = "Server odpověděl kódem %lld";
+"No answer from the server" = "Server neodpověděl";
+"Waits for you to try again." = "Čeká, až to zkusíš znovu.";
+"Tries again at %@." = "Znovu to zkusí v %@.";
+"Not sent to the webhook." = "Neodesláno přes webhook.";
