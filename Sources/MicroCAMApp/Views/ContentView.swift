@@ -111,6 +111,7 @@ struct ContentView: View {
                         .padding(16).frame(width: 360)
                     }
                 }
+                UnsentToolbarButton(sends: model.failedSends)
                 SettingsLink { Label("Settings", systemImage: "gearshape") }
                     .help("Settings (⌘,)")
             }

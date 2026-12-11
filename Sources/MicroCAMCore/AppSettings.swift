@@ -71,6 +71,8 @@ public struct AppSettings: Equatable, Sendable {
     public var webhookEnabled = false
     public var webhookURL: String? = nil
     public var webhookSendVideos = false
+    /// Send each new photo (and video, with `webhookSendVideos`) as soon as it is saved.
+    public var webhookAutoSend = false
     /// Live stream to other devices (off by default). The photo PIN lives in the Keychain.
     public var streamingEnabled = false
     public var streamingPort = 8090
@@ -116,7 +118,7 @@ extension AppSettings: Codable {
         case storageRootPath, sortByType, jobsEnabled, activeJob, jpegQuality, videoCodec, videoQuality,
              timelapseInterval, timelapseDuration, selfTimerDelay, gridType, gridColor, showFormatInTitle, hiddenToolbarButtons, pauseWhenHidden,
              preventSleepWhileRecording, lastDeviceID, lastFormatByDevice, lastMicrophoneID,
-             recordAudio, adjustmentsByDevice, cameraNames, webhookEnabled, webhookURL, webhookSendVideos,
+             recordAudio, adjustmentsByDevice, cameraNames, webhookEnabled, webhookURL, webhookSendVideos, webhookAutoSend,
              streamingEnabled, streamingPort, streamingMode, streamQuality, mcpEnabled, mcpPort, appMode, viewerSourceName, viewerManualURL
     }
 
@@ -154,6 +156,7 @@ extension AppSettings: Codable {
         webhookEnabled = value(.webhookEnabled, d.webhookEnabled)
         webhookURL = value(.webhookURL, d.webhookURL)
         webhookSendVideos = value(.webhookSendVideos, d.webhookSendVideos)
+        webhookAutoSend = value(.webhookAutoSend, d.webhookAutoSend)
         streamingEnabled = value(.streamingEnabled, d.streamingEnabled)
         streamingPort = value(.streamingPort, d.streamingPort)
         streamingMode = value(.streamingMode, d.streamingMode)
