@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.7.0 — 2026-12-11
+
+- *Send right after taking* (Settings › Integrations, off by
+  default): every new photo, and its copy with a drawing, goes to the
+  webhook as soon as it is saved. Videos only with *Send videos too*,
+  timelapse frames never; with jobs on, only photos taken for a job.
+- When the server refuses a file, the status line shows the server's own
+  explanation next to the status code (JSON field `error` or `message`).
+- With the webhook pointed at a CRM receiver (`…/api/ai/microcam/attachments`),
+  microCAM checks the job code with the CRM when the job is set and shows
+  the customer, device and state next to the job tag. A code the CRM does
+  not know or a closed job is shown in orange before you take a photo;
+  capturing is never blocked. A click opens the job in the CRM.
+- Files that could not be sent wait in a queue and are retried on their own
+  (network errors, timeouts, 429, 5xx), with growing waits up to an hour,
+  also after a restart. Files the server refused wait for you. A badge on the
+  thumbnail and *Not sent: N* in the toolbar and in Settings › Integrations
+  show them, with *Try again* and *Discard*.
+
 ## 0.6.1 — 2026-10-26
 
 - Viewer: leaving the full-screen photo while the window is still going
