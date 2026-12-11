@@ -395,7 +395,7 @@ struct IntegrationSettingsTab: View {
         guard model.demo == nil, token != (KeychainToken.read() ?? "") else { return }
         KeychainToken.write(token)
         // The CRM may have refused the old token: ask about the job again.
-        if case .unverifiable = model.activeJobCheck { model.checkActiveJob(force: true) }
+        if model.activeJobCheck?.isDefinitive == false { model.checkActiveJob(force: true) }
     }
 }
 
