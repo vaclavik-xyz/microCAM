@@ -413,3 +413,13 @@
 "Moved to Trash: %lld" = "Moved to Trash: %lld";
 "Moved to Trash: %lld. Not moved: %@" = "Moved to Trash: %lld. Not moved: %@";
 "⌘⌫ – move the selected files to the Trash" = "⌘⌫ – move the selected files to the Trash";
+
+/* Job check in the CRM */
+"Checking the job in the CRM…" = "Checking the job in the CRM…";
+"Job is closed" = "Job is closed";
+"This job is closed in the CRM. Check the code before you take photos. Click to open it in the CRM." = "This job is closed in the CRM. Check the code before you take photos. Click to open it in the CRM.";
+"Open the job in the CRM" = "Open the job in the CRM";
+"Job not found in the CRM" = "Job not found in the CRM";
+"Check the code for a typo. Photos are still saved. Click to check again." = "Check the code for a typo. Photos are still saved. Click to check again.";
+"Can't check in the CRM" = "Can't check in the CRM";
+"The CRM didn't answer, so the job isn't checked. Photos are still saved. Click to try again." = "The CRM didn't answer, so the job isn't checked. Photos are still saved. Click to try again.";

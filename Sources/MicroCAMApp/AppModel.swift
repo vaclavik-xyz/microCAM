@@ -30,6 +30,13 @@ final class AppModel: ObservableObject {
             if settings.streamingEnabled != oldValue.streamingEnabled
                 || settings.streamingPort != oldValue.streamingPort { applyStreaming() }
             if settings.mcpEnabled != oldValue.mcpEnabled || settings.mcpPort != oldValue.mcpPort { mcp.apply() }
+            if settings.webhookEnabled != oldValue.webhookEnabled || settings.webhookURL != oldValue.webhookURL {
+                jobChecks = [:]   // another CRM, or none: answers about the old one don't apply
+            }
+            if settings.activeJob != oldValue.activeJob || settings.jobsEnabled != oldValue.jobsEnabled
+                || settings.webhookEnabled != oldValue.webhookEnabled || settings.webhookURL != oldValue.webhookURL {
+                checkActiveJob()
+            }
         }
     }
     @Published private(set) var cameraAuthorized: Bool?
@@ -219,6 +226,7 @@ final class AppModel: ObservableObject {
            handler: { [weak self] action in self?.handle(action) })
         checkUnfinishedRecordings()
         capturesChanged()
+        checkActiveJob()
         Self.current = self
         streamHub.quality.value = settings.streamQuality
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification,
@@ -1292,7 +1300,7 @@ final class AppModel: ObservableObject {
             return
         }
         isSending = true
-        let client = WebhookClient(endpoint: endpoint, token: KeychainToken.read())
+        let client = WebhookClient(endpoint: endpoint, token: webhookToken)
         Task {
             var sent = 0
             var failure: String?
@@ -1333,7 +1341,7 @@ final class AppModel: ObservableObject {
     private lazy var autoSendQueue: WebhookSendQueue = {
         let queue = WebhookSendQueue { [weak self] file in
             guard let endpoint = self?.webhookEndpoint else { throw AutoSendError.notSetUp }
-            try await WebhookClient(endpoint: endpoint, token: KeychainToken.read()).upload(file: file)
+            try await WebhookClient(endpoint: endpoint, token: self?.webhookToken).upload(file: file)
         }
         queue.onResult = { [weak self] file, result in
             guard let self else { return }
@@ -1354,6 +1362,43 @@ final class AppModel: ObservableObject {
         case notSetUp
         var errorDescription: String? {
             String(localized: "The webhook isn't set up. Set it up in Settings → Integrations.")
+        }
+    }
+
+    /// The webhook token: from the Keychain, never in the demo.
+    var webhookToken: String? { demo == nil ? KeychainToken.read() : nil }
+
+    // MARK: Job check in the CRM
+
+    /// The CRM's answers per job code, for this session.
+    @Published private(set) var jobChecks: [String: CRMJobCheckState] = [:]
+    private var jobCheckTask: Task<Void, Never>?
+
+    /// Where to ask the CRM about `code`; nil when jobs are off or the webhook
+    /// isn't the CRM's attachment receiver.
+    func jobCheckURL(for code: String) -> URL? {
+        guard settings.jobsEnabled, let endpoint = webhookEndpoint else { return nil }
+        return CRMJobCheck.jobURL(uploadURL: endpoint, code: code)
+    }
+
+    /// What the CRM said about the active job; nil when it isn't asked.
+    var activeJobCheck: CRMJobCheckState? {
+        guard let code = settings.activeJob?.value, jobCheckURL(for: code) != nil else { return nil }
+        return jobChecks[code] ?? .checking
+    }
+
+    /// Asks the CRM about the active job, unless it already answered for good
+    /// this session. Never blocks taking photos; `force` asks again.
+    func checkActiveJob(force: Bool = false) {
+        guard let code = settings.activeJob?.value, let url = jobCheckURL(for: code) else { return }
+        if !force, jobChecks[code]?.isDefinitive == true { return }
+        jobCheckTask?.cancel()
+        jobChecks[code] = .checking
+        let token = webhookToken
+        jobCheckTask = Task { [weak self] in
+            let state = await CRMJobCheck.check(code: code, jobURL: url, token: token)
+            guard !Task.isCancelled, let self else { return }
+            self.jobChecks[code] = state
         }
     }
 

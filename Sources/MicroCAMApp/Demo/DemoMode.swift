@@ -17,6 +17,9 @@ import Quartz
 /// `MICROCAM_DEMO_VIEWER_PIN`) it connects and runs the native drawing tools.
 /// `MICROCAM_DEMO_MOTION=1` pans the picture at 30 fps, like a board moved
 /// under the microscope, to measure the video stream.
+/// `MICROCAM_DEMO_WEBHOOK_URL` turns the webhook on with that URL (no token,
+/// sending right after taking on), to try the CRM job check and failed sends
+/// against a local test receiver.
 struct DemoConfig {
     let frames: [URL]
     let root: URL
@@ -32,6 +35,7 @@ struct DemoConfig {
     var viewerURL: String? = nil
     var viewerPIN: String? = nil
     var motion = false
+    var webhookURL: String? = nil
 
     static func fromEnvironment(_ env: [String: String] = ProcessInfo.processInfo.environment) -> DemoConfig? {
         let urls = { (key: String) in
@@ -53,7 +57,8 @@ struct DemoConfig {
                           viewer: env["MICROCAM_DEMO_VIEWER"] == "1",
                           viewerURL: env["MICROCAM_DEMO_VIEWER_URL"],
                           viewerPIN: env["MICROCAM_DEMO_VIEWER_PIN"],
-                          motion: env["MICROCAM_DEMO_MOTION"] == "1")
+                          motion: env["MICROCAM_DEMO_MOTION"] == "1",
+                          webhookURL: env["MICROCAM_DEMO_WEBHOOK_URL"])
     }
 
     /// Separate, freshly reset settings domain: the demo never touches real settings.
@@ -101,6 +106,11 @@ final class DemoDriver {
         }
         model.activateDemo(root: config.root, job: config.job, streamPort: config.streamPort, streamPIN: config.streamPIN,
                            streamMode: config.streamMode, mcpPort: config.mcpPort, mcpToken: config.mcpToken)
+        if let url = config.webhookURL {
+            model.settings.webhookURL = url
+            model.settings.webhookEnabled = true
+            model.settings.webhookAutoSend = true
+        }
         NSApp.activate(ignoringOtherApps: true)
         show(config.frames[0])
         timer = Timer.scheduledTimer(withTimeInterval: config.motion ? 1.0 / 30 : 0.1, repeats: true) { [weak self] _ in
