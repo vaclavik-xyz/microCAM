@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.1 — 2026-12-11
+
+- On macOS 27, 0.7.0 looked like an old app: a flat toolbar without Liquid
+  Glass and, in a narrow window, a gap above the side panel's header that
+  pushed the photo count out of sight. The release was built so that macOS
+  took it for an app made for macOS 14; 0.7.1 is built properly again, and
+  the build now refuses to produce such an app.
+
 ## 0.7.0 — 2026-12-11
 
 - *Send right after taking* (Settings › Integrations, off by
