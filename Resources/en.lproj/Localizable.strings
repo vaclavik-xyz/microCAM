@@ -442,3 +442,8 @@
 "Check the code for a typo. Photos are still saved." = "Check the code for a typo. Photos are still saved.";
 "The CRM didn't answer, so the job isn't checked. Photos are still saved." = "The CRM didn't answer, so the job isn't checked. Photos are still saved.";
 "Check again" = "Check again";
+"Code, customer or device" = "Code, customer or device";
+"Use the typed code, also for a job the CRM doesn't list" = "Use the typed code, also for a job the CRM doesn't list";
+"Can't load the jobs from the CRM. Type the code instead." = "Can't load the jobs from the CRM. Type the code instead.";
+"No open job matches. Set the typed code to use it anyway." = "No open job matches. Set the typed code to use it anyway.";
+"Photos were already taken for this job" = "Photos were already taken for this job";

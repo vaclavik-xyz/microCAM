@@ -441,3 +441,8 @@
 "Check the code for a typo. Photos are still saved." = "Zkontroluj, jestli v kódu není překlep. Fotky se ukládají dál.";
 "The CRM didn't answer, so the job isn't checked. Photos are still saved." = "CRM neodpovědělo, takže zakázka není ověřená. Fotky se ukládají dál.";
 "Check again" = "Zkontrolovat znovu";
+"Code, customer or device" = "Číslo, zákazník nebo zařízení";
+"Use the typed code, also for a job the CRM doesn't list" = "Použít napsané číslo, i pro zakázku, kterou CRM nenabízí";
+"Can't load the jobs from the CRM. Type the code instead." = "Zakázky z CRM se nepodařilo načíst. Napiš číslo zakázky.";
+"No open job matches. Set the typed code to use it anyway." = "Žádná otevřená zakázka neodpovídá. Napsané číslo můžeš i tak nastavit.";
+"Photos were already taken for this job" = "K téhle zakázce už jsou fotky";

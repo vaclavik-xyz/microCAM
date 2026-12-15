@@ -6,13 +6,12 @@ import SwiftUI
 /// are on (Settings → Storage).
 struct JobToolbarButton: View {
     @EnvironmentObject private var model: AppModel
-    @State private var show = false
 
     var body: some View {
         // The CRM's verdict sits inside the button, so the toolbar capsule
         // wraps it with the code; the details would push the capture buttons
         // into » of a narrow window, so they are in the tooltip and popover.
-        Button { show.toggle() } label: {
+        Button { model.showJobPicker.toggle() } label: {
             HStack(spacing: 6) {
                 Image(systemName: "tag")
                 Text(verbatim: model.settings.activeJob?.value ?? String(localized: "No job"))
@@ -22,8 +21,8 @@ struct JobToolbarButton: View {
             }
         }
         .help(model.activeJobCheck.map(JobCheckIcon.help) ?? String(localized: "Job: files go into its folder"))
-        .popover(isPresented: $show, arrowEdge: .bottom) {
-            JobForm { show = false }.padding(16).frame(width: 300)
+        .popover(isPresented: $model.showJobPicker, arrowEdge: .bottom) {
+            JobForm { model.showJobPicker = false }.padding(16).frame(width: 380)
         }
     }
 }
@@ -83,53 +82,162 @@ private struct JobForm: View {
     let done: () -> Void
     @State private var draft = ""
     @State private var invalid = false
+    /// What the CRM listed for `draft`; nil while asking.
+    @State private var listed: CRMJobListResult?
+    /// Job folders on disk, marked in the list: photos were taken for them.
+    @State private var folders: Set<String> = []
+    /// The highlighted row; Return takes it.
+    @State private var highlighted = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Job").font(.headline)
-            if case .found(let job)? = model.activeJobCheck {
-                // What the toolbar icon stands for: who and what this job is.
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: JobCheckLabel.details(job)).font(.callout)
-                    if job.closed {
-                        Label("Job is closed", systemImage: "exclamationmark.triangle.fill")
-                            .font(.callout).foregroundStyle(.orange)
-                    }
-                    if let url = job.pageURL {
-                        Button("Open the job in the CRM") { NSWorkspace.shared.open(url) }
-                            .buttonStyle(.link)
-                    }
-                }
-                .textSelection(.enabled)
-            } else if let check = model.activeJobCheck, check.isProblem {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: JobCheckIcon.help(check)).font(.callout).foregroundStyle(.secondary)
-                    Button("Check again") { model.checkActiveJob(force: true) }
-                        .buttonStyle(.link)
-                }
-            }
-            TextField("e.g. PR-260042", text: $draft)
+            activeJobDetails
+            TextField(model.canBrowseCRMJobs ? String(localized: "Code, customer or device") : String(localized: "e.g. PR-260042"),
+                      text: $draft)
                 .textFieldStyle(.roundedBorder)
-                .onSubmit(apply)
+                .onSubmit(submit)
+                .onKeyPress(.downArrow) { move(1) }
+                .onKeyPress(.upArrow) { move(-1) }
             if invalid {
                 Text("Use only letters, digits and hyphens.").font(.caption).foregroundStyle(.red)
             }
+            if model.canBrowseCRMJobs { crmList }
             HStack {
-                Button("No job") { draft = ""; apply() }
+                Button("No job") { draft = ""; apply(nil) }
                     .disabled(model.settings.activeJob == nil)
                 Spacer()
-                Button("Set", action: apply).keyboardShortcut(.defaultAction)
+                Button("Set") { apply(nil) }
+                    .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .help("Use the typed code, also for a job the CRM doesn't list")
             }
         }
-        .onAppear { draft = model.settings.activeJob?.value ?? "" }
+        .onAppear { folders = Set(model.layout?.jobFolders().map(\.value) ?? []) }
+        // Ask while typing, a moment after the last key; an empty field lists the newest jobs.
+        .task(id: draft) {
+            guard model.canBrowseCRMJobs else { return }
+            if !draft.isEmpty { try? await Task.sleep(for: .milliseconds(250)) }
+            guard !Task.isCancelled else { return }
+            let result = await model.listCRMJobs(query: draft)
+            guard !Task.isCancelled else { return }
+            listed = result
+            highlighted = 0
+        }
     }
 
-    private func apply() {
-        invalid = !model.setActiveJob(draft)
+    @ViewBuilder private var activeJobDetails: some View {
+        if case .found(let job)? = model.activeJobCheck {
+            // What the toolbar icon stands for: who and what this job is.
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: JobCheckLabel.details(job)).font(.callout)
+                if job.closed {
+                    Label("Job is closed", systemImage: "exclamationmark.triangle.fill")
+                        .font(.callout).foregroundStyle(.orange)
+                }
+                if let url = job.pageURL {
+                    Button("Open the job in the CRM") { NSWorkspace.shared.open(url) }
+                        .buttonStyle(.link)
+                }
+            }
+            .textSelection(.enabled)
+        } else if let check = model.activeJobCheck, check.isProblem {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: JobCheckIcon.help(check)).font(.callout).foregroundStyle(.secondary)
+                Button("Check again") { model.checkActiveJob(force: true) }
+                    .buttonStyle(.link)
+            }
+        }
+    }
+
+    private var jobs: [CRMJobInfo] {
+        if case .jobs(let jobs)? = listed { return jobs }
+        return []
+    }
+
+    /// Open jobs from the CRM: newest first, or those matching what is typed.
+    @ViewBuilder private var crmList: some View {
+        switch listed {
+        case nil:
+            ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 60)
+        case .failed(let message)?:
+            Text(JobCheckLabel.hint(String(localized: "Can't load the jobs from the CRM. Type the code instead."), message))
+                .font(.callout).foregroundStyle(.secondary)
+        case .jobs(let jobs)? where jobs.isEmpty:
+            Text("No open job matches. Set the typed code to use it anyway.")
+                .font(.callout).foregroundStyle(.secondary)
+        case .jobs(let jobs)?:
+            ScrollViewReader { scroller in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 2) {
+                        ForEach(Array(jobs.enumerated()), id: \.element.code) { index, job in
+                            CRMJobRow(job: job, hasPhotos: folders.contains(job.code),
+                                      current: job.code == model.settings.activeJob?.value,
+                                      highlighted: index == highlighted)
+                                .id(index)
+                                .onTapGesture { apply(job.code) }
+                        }
+                    }
+                }
+                // A popover gives a scroll view no height of its own: size it
+                // to its rows, up to about seven of them.
+                .frame(height: min(CGFloat(jobs.count) * 46, 322))
+                .onChange(of: highlighted) { _, row in scroller.scrollTo(row) }
+            }
+        }
+    }
+
+    private func move(_ step: Int) -> KeyPress.Result {
+        guard !jobs.isEmpty else { return .ignored }
+        highlighted = min(max(highlighted + step, 0), jobs.count - 1)
+        return .handled
+    }
+
+    /// Return takes the highlighted job when the CRM listed any, else the typed code.
+    private func submit() {
+        if jobs.indices.contains(highlighted) { apply(jobs[highlighted].code) } else { apply(nil) }
+    }
+
+    private func apply(_ code: String?) {
+        invalid = !model.setActiveJob(code ?? draft)
         guard !invalid else { return }
         done()
         // Give the keyboard back to the main window so Space/R/G work again.
         model.mainWindow?.makeFirstResponder(nil)
+    }
+}
+
+/// One open job in the picker: code, customer and device, state.
+private struct CRMJobRow: View {
+    let job: CRMJobInfo
+    let hasPhotos: Bool
+    let current: Bool
+    let highlighted: Bool
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 5) {
+                    Text(verbatim: job.code).font(.body.weight(.semibold)).monospacedDigit()
+                    if current {
+                        Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(.tint)
+                    }
+                    if hasPhotos {
+                        Image(systemName: "photo").font(.caption).foregroundStyle(.secondary)
+                            .help("Photos were already taken for this job")
+                    }
+                }
+                if !job.summary.isEmpty {
+                    Text(verbatim: job.summary).font(.callout).foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.tail)
+                }
+            }
+            Spacer(minLength: 6)
+            Text(verbatim: job.stateLabel).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        }
+        .padding(.vertical, 5).padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(highlighted ? Color.accentColor.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 6))
+        .contentShape(Rectangle())
     }
 }
 

@@ -59,6 +59,8 @@ final class AppModel: ObservableObject {
 
     // Presentation state, owned here so the demo script can drive it.
     @Published var showAdjustments = false
+    /// The job popover under the job button (pick or type a job).
+    @Published var showJobPicker = false
     @Published var showTimelapse = false
     @Published var comparePair: ComparePair?
     @Published var compareInitialMode = 0
@@ -1412,6 +1414,29 @@ final class AppModel: ObservableObject {
         guard settings.jobsEnabled, let endpoint = webhookEndpoint else { return nil }
         return CRMJobCheck.jobURL(uploadURL: endpoint, code: code)
     }
+
+    /// Whether the job picker can ask the CRM for its open jobs.
+    var canBrowseCRMJobs: Bool { jobListURL(query: "") != nil }
+
+    func jobListURL(query: String) -> URL? {
+        guard settings.jobsEnabled, let endpoint = webhookEndpoint else { return nil }
+        return CRMJobList.listURL(uploadURL: endpoint, query: query)
+    }
+
+    /// Open jobs from the CRM matching `query`; nil when there's no CRM to ask.
+    func listCRMJobs(query: String) async -> CRMJobListResult? {
+        if let demoJobs = demoJobList {
+            let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            return .jobs(needle.isEmpty ? demoJobs : demoJobs.filter {
+                [$0.code, $0.customerName ?? "", $0.deviceName ?? ""].contains { $0.localizedCaseInsensitiveContains(needle) }
+            })
+        }
+        guard let url = jobListURL(query: query) else { return nil }
+        return await CRMJobList.fetch(listURL: url, token: webhookToken)
+    }
+
+    /// Demo only: the CRM's open jobs, without a CRM to ask.
+    var demoJobList: [CRMJobInfo]?
 
     /// Demo only: what the CRM "said", without a CRM to ask.
     func setJobCheckForDemo(_ state: CRMJobCheckState, code: String) {
