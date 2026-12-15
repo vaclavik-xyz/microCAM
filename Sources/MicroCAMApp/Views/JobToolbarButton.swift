@@ -199,20 +199,14 @@ private struct JobForm: View {
         return .handled
     }
 
-    /// Return: a job the CRM listed for exactly this text (the typed code
-    /// itself, a row picked with the arrows, else the best match), or the
-    /// typed code while the list is still coming or empty. Never a row of a
-    /// list for older text: photos would go into the wrong job.
+    /// Return (rules in `CRMJobList.pick`).
     private func submit() {
-        let typed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        let current = listedQuery == draft ? jobs : []
-        if let exact = current.first(where: { $0.code.caseInsensitiveCompare(typed) == .orderedSame }) {
-            return apply(exact.code)
+        switch CRMJobList.pick(draft: draft, listedFor: listedQuery, jobs: jobs,
+                               highlighted: highlighted, movedHighlight: movedHighlight) {
+        case .job(let code): apply(code)
+        case .typed: apply(nil)
+        case .nothing: break
         }
-        if current.indices.contains(highlighted), movedHighlight || !typed.isEmpty {
-            return apply(current[highlighted].code)
-        }
-        if !typed.isEmpty { apply(nil) }
     }
 
     private func apply(_ code: String?) {

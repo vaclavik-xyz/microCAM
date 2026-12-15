@@ -49,4 +49,43 @@ final class CRMJobListTests: XCTestCase {
             XCTFail("a single job is not a list")
         }
     }
+
+    // MARK: Return
+
+    private func job(_ code: String) -> CRMJobInfo {
+        CRMJobInfo(code: code, customerName: nil, deviceName: nil, stateLabel: "", closed: false, url: "")
+    }
+
+    func testReturnNeverTakesARowOfAnOlderList() {
+        // The list is for "", the user pasted a code and hit Return before the new list came.
+        XCTAssertEqual(CRMJobList.pick(draft: "PR-260042", listedFor: "", jobs: [job("260518")],
+                                       highlighted: 0, movedHighlight: false), .typed)
+        XCTAssertEqual(CRMJobList.pick(draft: "PR-260042", listedFor: nil, jobs: [],
+                                       highlighted: 0, movedHighlight: false), .typed)
+    }
+
+    func testReturnPrefersTheTypedCodeWhenListed() {
+        XCTAssertEqual(CRMJobList.pick(draft: "pr-1 ", listedFor: "pr-1 ", jobs: [job("PR-12"), job("PR-1")],
+                                       highlighted: 0, movedHighlight: false), .job("PR-1"))
+    }
+
+    func testReturnTakesTheBestMatchOrTheRowPickedWithTheArrows() {
+        let jobs = [job("260518"), job("260512")]
+        XCTAssertEqual(CRMJobList.pick(draft: "Novák", listedFor: "Novák", jobs: jobs,
+                                       highlighted: 0, movedHighlight: false), .job("260518"))
+        XCTAssertEqual(CRMJobList.pick(draft: "", listedFor: "", jobs: jobs,
+                                       highlighted: 1, movedHighlight: true), .job("260512"))
+    }
+
+    func testReturnOnAnEmptyFieldDoesNothingUntilTheArrowsMove() {
+        XCTAssertEqual(CRMJobList.pick(draft: "", listedFor: "", jobs: [job("260518")],
+                                       highlighted: 0, movedHighlight: false), .nothing)
+        XCTAssertEqual(CRMJobList.pick(draft: "  ", listedFor: nil, jobs: [],
+                                       highlighted: 0, movedHighlight: false), .nothing)
+    }
+
+    func testReturnWithAnEmptyListTakesTheTypedCode() {
+        XCTAssertEqual(CRMJobList.pick(draft: "PR-9", listedFor: "PR-9", jobs: [],
+                                       highlighted: 0, movedHighlight: false), .typed)
+    }
 }

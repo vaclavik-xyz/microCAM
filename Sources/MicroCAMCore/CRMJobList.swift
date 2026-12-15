@@ -45,6 +45,30 @@ public enum CRMJobList {
         return .failed(message: WebhookClient.serverMessage(from: data) ?? "HTTP \(statusCode)")
     }
 
+    /// What Return in the job picker takes.
+    public enum Pick: Equatable, Sendable {
+        case job(String)
+        case typed
+        case nothing
+    }
+
+    /// Return in the picker: a job the CRM listed for exactly this text (the
+    /// typed code itself, a row picked with the arrows, else the best match),
+    /// or the typed code while the list is still coming or is empty. Never a
+    /// row of a list for older text: photos would go into the wrong job.
+    public static func pick(draft: String, listedFor: String?, jobs: [CRMJobInfo],
+                            highlighted: Int, movedHighlight: Bool) -> Pick {
+        let typed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let current = listedFor == draft ? jobs : []
+        if !typed.isEmpty, let exact = current.first(where: { $0.code.caseInsensitiveCompare(typed) == .orderedSame }) {
+            return .job(exact.code)
+        }
+        if current.indices.contains(highlighted), movedHighlight || !typed.isEmpty {
+            return .job(current[highlighted].code)
+        }
+        return typed.isEmpty ? .nothing : .typed
+    }
+
     /// Asks the CRM for open jobs matching `query`. Never throws.
     public static func fetch(listURL: URL, token: String?, session: URLSession = .shared,
                              timeout: TimeInterval = 10) async -> CRMJobListResult {
