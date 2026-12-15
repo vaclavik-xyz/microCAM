@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.2 — 2026-12-15
+
+- With jobs on, the side panel shows the job's photos first and then
+  *Other photos*: captures from before jobs were on, without a job and of
+  other jobs, each labelled with its job. Before, only the active job's
+  folder was listed.
+- The CRM's answer about the active job is now an icon inside the job
+  button (green: found, orange: closed or not found). The customer, device
+  and state next to it pushed the capture buttons into » in a narrow
+  window; they are in the tooltip and in the job popover, which also opens
+  the job in the CRM or checks it again.
+
 ## 0.7.1 — 2026-12-11
 
 - On macOS 27, 0.7.0 looked like an old app: a flat toolbar without Liquid
