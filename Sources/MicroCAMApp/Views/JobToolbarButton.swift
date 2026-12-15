@@ -86,8 +86,12 @@ private struct JobForm: View {
     @State private var listed: CRMJobListResult?
     /// Job folders on disk, marked in the list: photos were taken for them.
     @State private var folders: Set<String> = []
-    /// The highlighted row; Return takes it.
+    /// The text `listed` answers; a list for older text must not be taken.
+    @State private var listedQuery: String?
+    /// The highlighted row; Return takes it (see `submit`).
     @State private var highlighted = 0
+    /// The arrow keys moved the highlight since the list came.
+    @State private var movedHighlight = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -121,7 +125,9 @@ private struct JobForm: View {
             let result = await model.listCRMJobs(query: draft)
             guard !Task.isCancelled else { return }
             listed = result
+            listedQuery = draft
             highlighted = 0
+            movedHighlight = false
         }
     }
 
@@ -189,12 +195,24 @@ private struct JobForm: View {
     private func move(_ step: Int) -> KeyPress.Result {
         guard !jobs.isEmpty else { return .ignored }
         highlighted = min(max(highlighted + step, 0), jobs.count - 1)
+        movedHighlight = true
         return .handled
     }
 
-    /// Return takes the highlighted job when the CRM listed any, else the typed code.
+    /// Return: a job the CRM listed for exactly this text (the typed code
+    /// itself, a row picked with the arrows, else the best match), or the
+    /// typed code while the list is still coming or empty. Never a row of a
+    /// list for older text: photos would go into the wrong job.
     private func submit() {
-        if jobs.indices.contains(highlighted) { apply(jobs[highlighted].code) } else { apply(nil) }
+        let typed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let current = listedQuery == draft ? jobs : []
+        if let exact = current.first(where: { $0.code.caseInsensitiveCompare(typed) == .orderedSame }) {
+            return apply(exact.code)
+        }
+        if current.indices.contains(highlighted), movedHighlight || !typed.isEmpty {
+            return apply(current[highlighted].code)
+        }
+        if !typed.isEmpty { apply(nil) }
     }
 
     private func apply(_ code: String?) {
