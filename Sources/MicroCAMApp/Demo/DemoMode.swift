@@ -224,6 +224,7 @@ final class DemoDriver {
         // the resolution; a narrow window; buttons hidden in Settings.
         await toolbarScript(main, into: dir)
         await jobCheckToolbarScript(main, into: dir)
+        await jobPickerScript(main, into: dir)
 
         // 1h–1k. Shortcuts actions, a photo imported from an iPhone, job search.
         await shortcutsScript()
@@ -408,6 +409,39 @@ final class DemoDriver {
         check(wideVisible > 0 && visible == wideVisible,
               "found job in a 900 pt window: no toolbar button in » (\(visible)/\(wideVisible))")
         main.setFrame(wide, display: true)
+        model.settings.webhookURL = saved.0
+        model.settings.webhookEnabled = saved.1
+        await pause(0.5)
+    }
+
+    /// The job picker: open jobs from the CRM, then a search by customer.
+    private func jobPickerScript(_ main: NSWindow, into dir: URL) async {
+        guard let code = model.settings.activeJob?.value else { return }
+        let saved = (model.settings.webhookURL, model.settings.webhookEnabled)
+        model.settings.webhookURL = "https://crm.example/api/ai/microcam/attachments"
+        model.settings.webhookEnabled = true
+        func job(_ code: String, _ name: String, _ device: String, _ state: String) -> CRMJobInfo {
+            CRMJobInfo(code: code, customerName: name, deviceName: device, stateLabel: state,
+                       closed: false, url: "https://crm.example/jobs/\(code)")
+        }
+        model.demoJobList = [
+            job("260518", "Emma Wilson", "iPhone 15 Pro", "Received"),
+            job("260512", "Lucas Brown", "MacBook Pro 14\" M3 Pro", "In repair"),
+            job(code, "Alexandra Richardson-Whitmore", "MacBook Air 13\" M1 2020", "Diagnostics"),
+            job("260497", "Repair Ltd.", "iMac 24\" M1", "Waiting for a part"),
+            job("PR-260215", "John Smith", "iPad Pro 11\" (4th generation)", "Diagnostics"),
+        ]
+        await pause(0.5)
+        if let active = model.demoJobList?.first(where: { $0.code == code }) {
+            model.setJobCheckForDemo(.found(active), code: code)
+        }
+        model.showJobPicker = true
+        await pause(1.5)
+        capture(main, withChildren: true, as: "01p-job-picker", in: dir)
+        check(model.showJobPicker, "job picker: the popover is open")
+        model.showJobPicker = false
+        await pause(0.5)
+        model.demoJobList = nil
         model.settings.webhookURL = saved.0
         model.settings.webhookEnabled = saved.1
         await pause(0.5)
