@@ -36,33 +36,21 @@ struct SidePanel: View {
             } else if library.files.isEmpty {
                 VStack(spacing: 0) {
                     folderRow.padding(.horizontal, 10)
-                    Text("Photos and videos you take appear here.")
-                        .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                        .padding().frame(maxWidth: .infinity, maxHeight: .infinity)
+                    emptyText.frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             } else {
                 ScrollViewReader { scroller in
                     ScrollView {
-                        folderRow
-                        LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
-                            ForEach(CaptureDays.group(library.files), id: \.day) { day in
-                                Section {
-                                    ForEach(day.files, id: \.self) { url in
-                                        CaptureTile(url: url, library: library, selected: library.selection.contains(url))
-                                            .overlay(alignment: .topTrailing) { UnsentBadge(url: url, sends: model.failedSends) }
-                                            .background(GeometryReader { proxy in
-                                                Color.clear.preference(key: TileFrames.self,
-                                                                       value: [url: proxy.frame(in: .named(Self.gridSpace))])
-                                            })
-                                            .onTapGesture { click(url) }
-                                            .gesture(DragGesture(minimumDistance: 4)
-                                                .onChanged { _ in drag.dragChanged(from: url) }
-                                                .onEnded { _ in drag.dragEnded() })
-                                            .contextMenu { menu(for: library.grid.targets(forContextClickOn: url, in: library.files)) }
-                                    }
-                                } header: {
-                                    DayHeader(day: day.day)
-                                }
+                        VStack(alignment: .leading, spacing: 0) {
+                            folderRow
+                            if library.ownCount == 0 {
+                                emptyText.frame(maxWidth: .infinity)
+                            } else {
+                                grid(library.ownFiles, showJob: false)
+                            }
+                            if !library.otherFiles.isEmpty {
+                                otherHeader
+                                grid(library.otherFiles, showJob: true)
                             }
                         }
                         .coordinateSpace(name: Self.gridSpace)
@@ -99,6 +87,51 @@ struct SidePanel: View {
 
     private static let gridSpace = "grid"
 
+    private var emptyText: some View {
+        Text("Photos and videos you take appear here.")
+            .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            .padding()
+    }
+
+    /// Captures outside the current folder: from before jobs were on, without
+    /// a job and of other jobs. Shown under the job's own, never mixed in.
+    private var otherHeader: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "photo.on.rectangle.angled").foregroundStyle(.secondary)
+            Text("Other photos").font(.headline)
+            Spacer(minLength: 4)
+            Text(verbatim: "\(library.otherFiles.count)")
+                .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+        }
+        .padding(.top, 18).padding(.bottom, 2)
+        .help("Photos outside this job: without a job or of other jobs")
+    }
+
+    private func grid(_ files: [URL], showJob: Bool) -> some View {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
+            ForEach(CaptureDays.group(files), id: \.day) { day in
+                Section {
+                    ForEach(day.files, id: \.self) { url in
+                        CaptureTile(url: url, library: library, selected: library.selection.contains(url),
+                                    job: showJob ? model.layout?.job(of: url) : nil)
+                            .overlay(alignment: .topTrailing) { UnsentBadge(url: url, sends: model.failedSends) }
+                            .background(GeometryReader { proxy in
+                                Color.clear.preference(key: TileFrames.self,
+                                                       value: [url: proxy.frame(in: .named(Self.gridSpace))])
+                            })
+                            .onTapGesture { click(url) }
+                            .gesture(DragGesture(minimumDistance: 4)
+                                .onChanged { _ in drag.dragChanged(from: url) }
+                                .onEnded { _ in drag.dragEnded() })
+                            .contextMenu { menu(for: library.grid.targets(forContextClickOn: url, in: library.files)) }
+                    }
+                } header: {
+                    DayHeader(day: day.day)
+                }
+            }
+        }
+    }
+
     /// Where captures go now, with the file count; click opens it in Finder.
     private var folderRow: some View {
         Button { model.revealCaptureFolder() } label: {
@@ -113,7 +146,7 @@ struct SidePanel: View {
                 }
                 .font(.headline).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 4)
-                Text(verbatim: "\(library.files.count)")
+                Text(verbatim: "\(library.ownCount)")
                     .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
             }
             .contentShape(Rectangle())
@@ -311,6 +344,8 @@ private struct CaptureTile: View {
     let url: URL
     @ObservedObject var library: LibraryModel
     let selected: Bool
+    /// Shown under the tile in "Other photos": the job the capture belongs to.
+    var job: JobCode? = nil
     @State private var image: NSImage?
 
     var body: some View {
@@ -333,13 +368,19 @@ private struct CaptureTile: View {
             .clipShape(RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6)
                 .strokeBorder(selected ? Color.accentColor : Color.primary.opacity(0.08), lineWidth: selected ? 3 : 1))
-            Text(CaptureDays.timeOfDay(url))
+            Text(caption)
                 .font(.caption2.monospacedDigit())
                 .foregroundStyle(selected ? Color.accentColor : .secondary)
-                .lineLimit(1)
+                .lineLimit(1).truncationMode(.tail)
         }
         .contentShape(Rectangle())
         .help(url.lastPathComponent)
         .task(id: url) { image = await library.thumbnail(for: url) }
+    }
+
+    /// "11:10:41", or "PR-260042 · 11:10:41" for another job's capture.
+    private var caption: String {
+        let time = CaptureDays.timeOfDay(url)
+        return job.map { "\($0.value) · \(time)" } ?? time
     }
 }

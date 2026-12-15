@@ -417,12 +417,9 @@
 /* Job check in the CRM */
 "Checking the job in the CRM…" = "Checking the job in the CRM…";
 "Job is closed" = "Job is closed";
-"This job is closed in the CRM. Check the code before you take photos. Click to open it in the CRM." = "This job is closed in the CRM. Check the code before you take photos. Click to open it in the CRM.";
 "Open the job in the CRM" = "Open the job in the CRM";
 "Job not found in the CRM" = "Job not found in the CRM";
-"Check the code for a typo. Photos are still saved. Click to check again." = "Check the code for a typo. Photos are still saved. Click to check again.";
 "Can't check in the CRM" = "Can't check in the CRM";
-"The CRM didn't answer, so the job isn't checked. Photos are still saved. Click to try again." = "The CRM didn't answer, so the job isn't checked. Photos are still saved. Click to try again.";
 
 /* Failed webhook sends */
 "Sent: %lld. Still not sent: %lld" = "Sent: %lld. Still not sent: %lld";
@@ -439,3 +436,9 @@
 "Waits for you to try again." = "Waits for you to try again.";
 "Tries again at %@." = "Tries again at %@.";
 "Not sent to the webhook." = "Not sent to the webhook.";
+"Other photos" = "Other photos";
+"Photos outside this job: without a job or of other jobs" = "Photos outside this job: without a job or of other jobs";
+"This job is closed in the CRM. Check the code before you take photos." = "This job is closed in the CRM. Check the code before you take photos.";
+"Check the code for a typo. Photos are still saved." = "Check the code for a typo. Photos are still saved.";
+"The CRM didn't answer, so the job isn't checked. Photos are still saved." = "The CRM didn't answer, so the job isn't checked. Photos are still saved.";
+"Check again" = "Check again";

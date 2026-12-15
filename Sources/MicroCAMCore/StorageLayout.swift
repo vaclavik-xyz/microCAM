@@ -71,6 +71,49 @@ public struct StorageLayout: Sendable {
         }
     }
 
+    /// Folders the side panel lists under "Other photos" while `context` is
+    /// active: captures from before jobs were on (the root), those without a
+    /// job and every other job's folder. Empty when jobs are off, because the
+    /// root is then the context itself.
+    public func otherFolders(than context: JobContext, fileManager: FileManager = .default) -> [URL] {
+        guard context != .jobsDisabled else { return [] }
+        var contexts: [JobContext] = [.jobsDisabled]
+        if context != .unassigned { contexts.append(.unassigned) }
+        contexts += jobFolders(fileManager: fileManager).map(JobContext.job).filter { $0 != context }
+        let own = Set(listedFolders(for: context).map(\.standardizedFileURL))
+        var result: [URL] = []
+        for folder in contexts.flatMap(listedFolders(for:))
+        where !own.contains(folder.standardizedFileURL) && !result.contains(folder) {
+            result.append(folder)
+        }
+        return result
+    }
+
+    /// The job whose folder holds `file` (directly or in a type folder), or
+    /// nil for a capture without a job. The folder decides, not the name: a
+    /// file keeps its prefix only until it is moved.
+    public func job(of file: URL) -> JobCode? {
+        var folder = file.deletingLastPathComponent().standardizedFileURL
+        if CaptureKind.fromTypeFolder(folder.lastPathComponent) != nil {
+            folder = folder.deletingLastPathComponent()
+        }
+        guard folder.deletingLastPathComponent().standardizedFileURL.path == root.standardizedFileURL.path,
+              let code = JobCode(folder.lastPathComponent), code.value == folder.lastPathComponent
+        else { return nil }
+        return code
+    }
+
+    /// Job folders under the root, named exactly like a code microCAM writes.
+    public func jobFolders(fileManager: FileManager = .default) -> [JobCode] {
+        let folders = (try? fileManager.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey],
+                                                            options: [.skipsHiddenFiles])) ?? []
+        return folders.compactMap { url in
+            guard (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true,
+                  let code = JobCode(url.lastPathComponent), code.value == url.lastPathComponent else { return nil }
+            return code
+        }
+    }
+
     /// True for the prefixes of captures without a job, in any language.
     public static func isJoblessPrefix(_ prefix: String) -> Bool {
         prefix == jobsDisabledPrefix || FolderLanguage.allCases.contains { $0.unassignedPrefix == prefix }

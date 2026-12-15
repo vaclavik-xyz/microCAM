@@ -124,7 +124,7 @@ final class AppModel: ObservableObject {
         let grid = library.grid
         let current = grid.anchor.flatMap { grid.selected.contains($0) ? $0 : nil } ?? library.selectedFiles.first
         guard let target = GridNavigation.target(from: current, move: move, order: library.files, frames: library.tileFrames,
-                                                 sections: CaptureDays.group(library.files).map(\.files)) else { return }
+                                                 sections: library.sections) else { return }
         library.grid = GridSelection(selected: [target], anchor: target)
         if quickLook.isVisible { preview(library.grid) }
     }
@@ -435,7 +435,10 @@ final class AppModel: ObservableObject {
     func capturesChanged() {
         captureRevision += 1
         failedSends.dropMissing()
-        library.reload(folders: layout?.listedFolders(for: settings.jobContext) ?? [])
+        let context = settings.jobContext
+        let layout = layout
+        library.reload(folders: layout?.listedFolders(for: context) ?? [],
+                       others: { layout?.otherFolders(than: context) ?? [] })
     }
 
     /// Who asked for a photo; decides the message shown over the preview.
@@ -1408,6 +1411,13 @@ final class AppModel: ObservableObject {
     func jobCheckURL(for code: String) -> URL? {
         guard settings.jobsEnabled, let endpoint = webhookEndpoint else { return nil }
         return CRMJobCheck.jobURL(uploadURL: endpoint, code: code)
+    }
+
+    /// Demo only: what the CRM "said", without a CRM to ask.
+    func setJobCheckForDemo(_ state: CRMJobCheckState, code: String) {
+        guard demo != nil else { return }
+        jobCheckTask?.cancel()
+        jobChecks[code] = state
     }
 
     /// What the CRM said about the active job; nil when it isn't asked.
