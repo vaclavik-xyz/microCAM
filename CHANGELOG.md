@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.3 — 2026-12-15
+
+- Pick the job instead of typing its exact code. With the webhook pointed
+  at a CRM, the job popover lists the CRM's open jobs, newest first, and
+  searches them by part of the code, the customer or the device as you
+  type. Click a job or press Return; the arrow keys move the highlight.
+  Jobs with photos on this Mac are marked. *Set* still takes a typed code,
+  also for a job the CRM doesn't list. Needs a CRM with the job list
+  (`GET …/api/ai/microcam/jobs`).
+
 ## 0.7.2 — 2026-12-15
 
 - With jobs on, the side panel shows the job's photos first and then
