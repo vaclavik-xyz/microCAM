@@ -7,6 +7,9 @@
 # One-time setup on the release Mac:
 #   - "Developer ID Application" certificate in the login keychain
 #   - xcrun notarytool store-credentials microcam-notary   (Apple ID + app-specific password)
+#     or NOTARY_PROFILE + NOTARY_KEYCHAIN naming a profile in another,
+#     unlocked keychain (the login keychain's profile is gone after some
+#     restarts of a headless Mac)
 #   - the Sparkle EdDSA private key in ~/.config/microcam/sparkle-ed25519.key
 #     (or SPARKLE_KEY_FILE), mode 600. Created with
 #     .build/sparkle-tools/bin/generate_keys --account microcam, exported with
@@ -20,6 +23,11 @@ TAG="v$VERSION"
 REPO="vaclavik-xyz/microCAM"
 IDENTITY="${SIGN_IDENTITY:-Developer ID Application}"
 NOTARY_PROFILE="${NOTARY_PROFILE:-microcam-notary}"
+# A notarytool profile in another keychain than the login one, e.g. an
+# unlocked release keychain shared with another app of the same team.
+NOTARY_KEYCHAIN="${NOTARY_KEYCHAIN:-}"
+NOTARY_ARGS=(--keychain-profile "$NOTARY_PROFILE")
+[ -n "$NOTARY_KEYCHAIN" ] && NOTARY_ARGS+=(--keychain "$NOTARY_KEYCHAIN")
 SPARKLE_VERSION="2.10.0"   # keep in sync with Package.swift
 TOOLS=".build/sparkle-tools"
 KEY_FILE="${SPARKLE_KEY_FILE:-$HOME/.config/microcam/sparkle-ed25519.key}"
@@ -57,7 +65,7 @@ OUT="build/release"
 rm -rf "$OUT" && mkdir -p "$OUT"
 ZIP="$OUT/microCAM-$VERSION.zip"
 ditto -c -k --keepParent build/microCAM.app "$ZIP"
-xcrun notarytool submit "$ZIP" --keychain-profile "$NOTARY_PROFILE" --wait
+xcrun notarytool submit "$ZIP" "${NOTARY_ARGS[@]}" --wait
 xcrun stapler staple build/microCAM.app
 spctl --assess --type execute --verbose build/microCAM.app
 # Zip again: the published archive must contain the stapled ticket.
