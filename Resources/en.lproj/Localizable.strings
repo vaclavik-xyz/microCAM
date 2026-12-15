@@ -439,3 +439,5 @@
 "Waits for you to try again." = "Waits for you to try again.";
 "Tries again at %@." = "Tries again at %@.";
 "Not sent to the webhook." = "Not sent to the webhook.";
+"Other photos" = "Other photos";
+"Photos outside this job: without a job or of other jobs" = "Photos outside this job: without a job or of other jobs";

@@ -438,3 +438,5 @@
 "Waits for you to try again." = "Čeká, až to zkusíš znovu.";
 "Tries again at %@." = "Znovu to zkusí v %@.";
 "Not sent to the webhook." = "Neodesláno přes webhook.";
+"Other photos" = "Ostatní fotky";
+"Photos outside this job: without a job or of other jobs" = "Fotky mimo tuhle zakázku: bez zakázky nebo z jiných zakázek";

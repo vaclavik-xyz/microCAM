@@ -4,7 +4,18 @@ import QuickLookThumbnailing
 
 @MainActor
 final class LibraryModel: ObservableObject {
+    /// Everything the panel shows, in its order: the current folder's
+    /// captures, then "Other photos" (each part newest first). Selection,
+    /// arrow keys and drag work across both.
     @Published private(set) var files: [URL] = []
+    /// How many of `files` belong to the current folder; the rest are other photos.
+    @Published private(set) var ownCount = 0
+    var ownFiles: [URL] { Array(files.prefix(ownCount)) }
+    var otherFiles: [URL] { Array(files.dropFirst(ownCount)) }
+    /// Day groups of both parts, kept apart so a day never mixes them.
+    var sections: [[URL]] {
+        CaptureDays.group(ownFiles).map(\.files) + CaptureDays.group(otherFiles).map(\.files)
+    }
     @Published var grid = GridSelection<URL>()
     var selection: Set<URL> { grid.selected }
     /// Selected files in list order (newest first).
@@ -23,11 +34,17 @@ final class LibraryModel: ObservableObject {
     /// Selects `url` once the next reload lists it (a copy just saved).
     func selectAfterReload(_ url: URL) { pendingSelection = url }
 
-    func reload(folders: [URL]) {
+    /// `others` lists the folders under "Other photos"; it runs off the main
+    /// thread because it reads the storage root.
+    func reload(folders: [URL], others: @escaping @Sendable () -> [URL] = { [] }) {
         reloadTask?.cancel()
         reloadTask = Task {
-            let found = await Task.detached(priority: .utility) { CaptureLibrary.captureFiles(in: folders) }.value
+            let (own, other) = await Task.detached(priority: .utility) {
+                (CaptureLibrary.captureFiles(in: folders), CaptureLibrary.captureFiles(in: others()))
+            }.value
             guard !Task.isCancelled else { return }
+            let found = own + other
+            ownCount = own.count
             files = found
             grid.selected.formIntersection(found)
             if let anchor = grid.anchor, !found.contains(anchor) { grid.anchor = nil }
