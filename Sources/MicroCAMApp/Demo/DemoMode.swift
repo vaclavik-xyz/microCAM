@@ -395,7 +395,7 @@ final class DemoDriver {
         model.settings.webhookEnabled = true
         await pause(0.5)
         model.setJobCheckForDemo(.found(CRMJobInfo(
-            code: code, customerName: "Martina Nováková-Dvořáková", deviceName: "MacBook Air 13\" M1 2020",
+            code: code, customerName: "Alexandra Richardson-Whitmore", deviceName: "MacBook Air 13\" M1 2020",
             stateLabel: "Diagnostika", closed: false, url: "https://crm.example/jobs/1")), code: code)
         await pause(1)
         // What a wide window shows (the toolbar always holds an item that is never "visible").
