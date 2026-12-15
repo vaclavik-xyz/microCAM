@@ -39,42 +39,32 @@ struct JobCheckLabel: View {
                 ProgressView().controlSize(.small)
                     .help("Checking the job in the CRM…")
             case .found(let job):
+                // An icon only: the details would push the toolbar buttons
+                // into the overflow menu of a narrow window. They are in the
+                // tooltip and in the job popover.
                 Button { open(job) } label: {
-                    HStack(spacing: 4) {
-                        if job.closed {
-                            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                            Text("Job is closed").foregroundStyle(.orange)
-                        }
-                        Text(verbatim: Self.details(job)).foregroundStyle(.secondary)
-                    }
+                    Image(systemName: job.closed ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                        .foregroundStyle(job.closed ? Color.orange : Color.green)
                 }
-                .help(job.closed ? String(localized: "This job is closed in the CRM. Check the code before you take photos. Click to open it in the CRM.")
-                                 : String(localized: "Open the job in the CRM"))
+                .help(Self.hint(Self.details(job), job.closed
+                    ? String(localized: "This job is closed in the CRM. Check the code before you take photos. Click to open it in the CRM.")
+                    : String(localized: "Open the job in the CRM")))
             case .notFound(let message):
                 Button { model.checkActiveJob(force: true) } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                        Text("Job not found in the CRM")
-                    }
-                    .foregroundStyle(.orange)
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                 }
-                .help(Self.hint(String(localized: "Check the code for a typo. Photos are still saved. Click to check again."), message))
+                .help(Self.hint(String(localized: "Job not found in the CRM"),
+                                Self.hint(String(localized: "Check the code for a typo. Photos are still saved. Click to check again."), message)))
             case .unverifiable(let message):
                 Button { model.checkActiveJob(force: true) } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "questionmark.circle")
-                        Text("Can't check in the CRM")
-                    }
-                    .foregroundStyle(.secondary)
+                    Image(systemName: "questionmark.circle").foregroundStyle(.secondary)
                 }
-                .help(Self.hint(String(localized: "The CRM didn't answer, so the job isn't checked. Photos are still saved. Click to try again."), message))
+                .help(Self.hint(String(localized: "Can't check in the CRM"),
+                                Self.hint(String(localized: "The CRM didn't answer, so the job isn't checked. Photos are still saved. Click to try again."), message)))
             }
         }
         .buttonStyle(.plain)
         .font(.callout)
-        .lineLimit(1).truncationMode(.tail)
-        .frame(maxWidth: 320, alignment: .leading)
-        .fixedSize(horizontal: false, vertical: true)
     }
 
     /// "Jane Doe · MacBook Pro 14" M3 · In repair"
@@ -101,6 +91,21 @@ private struct JobForm: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Job").font(.headline)
+            if case .found(let job)? = model.activeJobCheck {
+                // What the toolbar icon stands for: who and what this job is.
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: JobCheckLabel.details(job)).font(.callout)
+                    if job.closed {
+                        Label("Job is closed", systemImage: "exclamationmark.triangle.fill")
+                            .font(.callout).foregroundStyle(.orange)
+                    }
+                    if let url = job.pageURL {
+                        Button("Open the job in the CRM") { NSWorkspace.shared.open(url) }
+                            .buttonStyle(.link)
+                    }
+                }
+                .textSelection(.enabled)
+            }
             TextField("e.g. PR-260042", text: $draft)
                 .textFieldStyle(.roundedBorder)
                 .onSubmit(apply)

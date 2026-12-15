@@ -1439,3 +1439,10 @@ final class AppModel: ObservableObject {
         autoSendQueue.enqueue(file)
     }
 }
+    /// Demo only: what the CRM "said", without a CRM to ask.
+    func setJobCheckForDemo(_ state: CRMJobCheckState, code: String) {
+        guard demo != nil else { return }
+        jobCheckTask?.cancel()
+        jobChecks[code] = state
+    }
+

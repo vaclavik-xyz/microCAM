@@ -894,3 +894,32 @@ final class DemoDriver {
         try? png.write(to: dir.appendingPathComponent("\(name).png"))
     }
 }
+        await jobCheckToolbarScript(main, into: dir)
+    /// A job the CRM found, with a long customer and device name, in a
+    /// window as narrow as the workshop's (0.7.1 put the name in the toolbar
+    /// and pushed every capture button into »).
+    private func jobCheckToolbarScript(_ main: NSWindow, into dir: URL) async {
+        guard let code = model.settings.activeJob?.value else { return }
+        let saved = (model.settings.webhookURL, model.settings.webhookEnabled)
+        model.settings.webhookURL = "https://crm.example/api/ai/microcam/attachments"
+        model.settings.webhookEnabled = true
+        await pause(0.5)
+        model.setJobCheckForDemo(.found(CRMJobInfo(
+            code: code, customerName: "Martina Nováková-Dvořáková", deviceName: "MacBook Air 13\" M1 2020",
+            stateLabel: "Diagnostika", closed: false, url: "https://crm.example/jobs/1")), code: code)
+        await pause(1)
+        // What a wide window shows (the toolbar always holds an item that is never "visible").
+        let wideVisible = main.toolbar?.visibleItems?.count ?? 0
+        let wide = main.frame
+        main.setFrame(NSRect(x: wide.minX, y: wide.minY, width: 900, height: 560), display: true)
+        await pause(1.5)
+        capture(main, withChildren: true, as: "01o-job-found-900", in: dir)
+        let visible = main.toolbar?.visibleItems?.count ?? 0
+        check(wideVisible > 0 && visible == wideVisible,
+              "found job in a 900 pt window: no toolbar button in » (\(visible)/\(wideVisible))")
+        main.setFrame(wide, display: true)
+        model.settings.webhookURL = saved.0
+        model.settings.webhookEnabled = saved.1
+        await pause(0.5)
+    }
+
